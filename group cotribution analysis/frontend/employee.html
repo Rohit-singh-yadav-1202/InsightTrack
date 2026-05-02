@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employee Portal | Performance Analytics</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-slate-50 min-h-screen">
+
+    <nav class="bg-indigo-900 text-white p-6 shadow-xl mb-8">
+        <div class="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+            <h1 class="text-2xl font-bold tracking-tight">Workforce Performance Hub</h1>
+            <div class="flex w-full md:w-auto gap-2">
+                <input id="empId" placeholder="Enter Your ID" class="flex-1 p-2 rounded-lg text-slate-900 outline-none focus:ring-2 focus:ring-emerald-400">
+                <button onclick="syncDashboard()" class="bg-emerald-500 hover:bg-emerald-400 px-6 py-2 rounded-lg font-bold transition">Sync My Data</button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-6xl mx-auto px-4 grid grid-cols-1 lg:grid-cols-3 gap-8 pb-12">
+        
+        <section class="lg:col-span-1 space-y-6">
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                <h2 class="text-lg font-bold mb-4 flex items-center gap-2 text-slate-700">
+                    Active Assignments
+                </h2>
+                <div id="tasksContainer" class="space-y-3 min-h-[200px]">
+                    <p class="text-slate-400 italic text-sm text-center py-10">Enter ID above to load tasks.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="lg:col-span-2 space-y-6">
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-lg font-bold text-slate-700">Peer Performance Comparison</h2>
+                    <div id="rankBadge" class="hidden bg-indigo-100 text-indigo-700 px-4 py-1 rounded-full text-sm font-bold"></div>
+                </div>
+                
+                <div class="relative h-[350px] w-full">
+                    <canvas id="performanceChart"></canvas>
+                </div>
+                
+                <p class="mt-4 text-xs text-slate-400 text-center italic">
+                    Scores are calculated in real-time by the AI Contribution Model based on task volume and time efficiency.
+                </p>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const API = "http://localhost:3000";
+        let chartInstance = null;
+
+        
+        async function syncDashboard() {
+            const id = document.getElementById('empId').value.trim();
+            if(!id) return alert("Please enter your ID first.");
+            
+            await loadTasks(id);
+            await loadComparisonChart(id);
+        }
+
+        async function loadTasks(id) {
+            const container = document.getElementById('tasksContainer');
+            try {
+                const res = await fetch(`${API}/tasks/${id}`);
+                const tasks = await res.json();
+                container.innerHTML = tasks.length ? "" : '<p class="text-center py-10 text-slate-400">No tasks assigned.</p>';
+                
+                tasks.forEach(t => {
+                    const isDone = t.status === 'completed';
+                    container.innerHTML += `
+                        <div class="p-4 rounded-xl border ${isDone ? 'bg-slate-50 border-slate-100' : 'bg-white border-indigo-50 shadow-sm'} flex justify-between items-center">
+                            <div class="${isDone ? 'opacity-50' : ''}">
+                                <div class="font-bold text-slate-800">${t.task_name}</div>
+                                <div class="text-xs uppercase font-bold text-indigo-500">${t.status}</div>
+                            </div>
+                            ${!isDone ? `<button onclick="completeTask(${t.id})" class="bg-indigo-600 text-white px-3 py-1 rounded-lg text-sm hover:bg-indigo-700 transition">Complete</button>` : '<span>✅</span>'}
+                        </div>`;
+                });
+            } catch (e) { console.error(e); }
+        }
+
+        async function completeTask(taskId) {
+            await fetch(`${API}/complete-task/${taskId}`, { method: 'PUT' });
+            syncDashboard(); 
+        }
+
+        async function loadComparisonChart(currentId) {
+            try {
+                const res = await fetch(`${API}/leaderboard`);
+                const data = await res.json();
+                const ctx = document.getElementById('performanceChart').getContext('2d');
+                
+                const myIndex = data.findIndex(d => d.employee_id === currentId);
+                const rankBadge = document.getElementById('rankBadge');
+                if(myIndex !== -1) {
+                    rankBadge.innerText = `Global Rank: #${myIndex + 1}`;
+                    rankBadge.classList.remove('hidden');
+                }
+
+                if(chartInstance) chartInstance.destroy();
+
+                chartInstance = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: data.map(d => d.name),
+                        datasets: [{
+                            label: 'AI Contribution Score',
+                            data: data.map(d => d.score || 0),
+                            backgroundColor: data.map(d => d.employee_id === currentId ? '#10b981' : '#6366f1'),
+                            borderRadius: 10,
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false }
+                        },
+                        scales: {
+                            y: { beginAtZero: true, grid: { display: false } },
+                            x: { grid: { display: false } }
+                        }
+                    }
+                });
+            } catch (e) { console.error("Chart Error:", e); }
+        }
+    </script>
+</body>
+</html>

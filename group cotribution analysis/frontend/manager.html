@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manager Portal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 min-h-screen p-4">
+    <div class="max-w-5xl mx-auto space-y-6">
+        <h1 class="text-3xl font-black text-gray-800">System Dashboard</h1>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="bg-white p-6 rounded-2xl shadow-sm border">
+                <h2 class="text-lg font-bold mb-4">Register Employee</h2>
+                <input id="eid" placeholder="ID (EMP01)" class="w-full p-3 border rounded-xl mb-3">
+                <input id="enm" placeholder="Full Name" class="w-full p-3 border rounded-xl mb-3">
+                <button onclick="reg()" class="w-full bg-black text-white p-3 rounded-xl font-bold">Add to System</button>
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl shadow-sm border">
+                <h2 class="text-lg font-bold mb-4">Assign Task</h2>
+                <input id="teid" placeholder="Employee ID" class="w-full p-3 border rounded-xl mb-3">
+                <input id="tnm" placeholder="Task Name" class="w-full p-3 border rounded-xl mb-3">
+                <button onclick="tk()" class="w-full bg-indigo-600 text-white p-3 rounded-xl font-bold">Assign Task</button>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border overflow-hidden">
+            <div class="p-6 border-b flex justify-between items-center">
+                <h2 class="text-xl font-bold">Contribution Leaderboard</h2>
+                <button onclick="load()" class="text-indigo-600 font-bold hover:underline">Refresh Results</button>
+            </div>
+            <table class="w-full text-left">
+                <thead class="bg-gray-50 text-gray-500 text-sm">
+                    <tr><th class="p-4">Employee</th><th class="p-4 text-center">AI Score</th></tr>
+                </thead>
+                <tbody id="list" class="divide-y"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const API = "http://localhost:3000";
+
+        async function reg() {
+            await fetch(`${API}/add-employee`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ employee_id: eid.value, name: enm.value })
+            });
+            alert("Registered!");
+        }
+
+        async function tk() {
+            await fetch(`${API}/add-task`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ employee_id: teid.value, task_name: tnm.value })
+            });
+            alert("Assigned!");
+        }
+
+        async function load() {
+            const res = await fetch(`${API}/leaderboard`);
+            const data = await res.json();
+            const list = document.getElementById('list');
+            list.innerHTML = data.map(d => `
+                <tr>
+                    <td class="p-4 font-medium text-gray-900">${d.name} <span class="text-gray-400 text-xs">(${d.employee_id})</span></td>
+                    <td class="p-4 text-center"><span class="bg-green-100 text-green-700 px-3 py-1 rounded-full font-bold">${Math.round(d.score || 0)}</span></td>
+                </tr>
+            `).join('');
+        }
+        load();
+    </script>
+</body>
+</html>
